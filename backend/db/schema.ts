@@ -1,34 +1,43 @@
-import { pgTable, text, timestamp, integer, boolean } from 'drizzle-orm/pg-core';
+import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
+function generateId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
 // ============================================
 // Users Table
 // ============================================
-export const users = pgTable('Users', {
+export const users = sqliteTable('Users', {
   id: text('id')
     .primaryKey()
-    .default(sql`gen_random_uuid()`)
+    .$defaultFn(() => generateId())
     .notNull(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
+  phone: text('phone'),
   password: text('password').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertUserSchema = createInsertSchema(users, {
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Please enter a valid email address'),
+  phone: z.string().regex(/^1[3-9]\d{9}$/, '请输入有效的手机号码').optional(),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 export const updateUserSchema = insertUserSchema.partial();
 
-export const loginUserSchema = insertUserSchema.pick({
-  email: true,
-  password: true,
+export const loginUserSchema = z.object({
+  loginId: z.string().min(1, '请输入邮箱或手机号'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 export const signupUserSchema = insertUserSchema
@@ -50,10 +59,10 @@ export type SignupUserInput = z.infer<typeof signupUserSchema>;
 // ============================================
 // Uploads Table
 // ============================================
-export const uploads = pgTable('Uploads', {
+export const uploads = sqliteTable('Uploads', {
   id: text('id')
     .primaryKey()
-    .default(sql`gen_random_uuid()`)
+    .$defaultFn(() => generateId())
     .notNull(),
   fileName: text('file_name').notNull(),
   fileSize: integer('file_size').notNull(),
@@ -62,8 +71,8 @@ export const uploads = pgTable('Uploads', {
   s3Url: text('s3_url').notNull(),
   uploadId: text('upload_id'),
   status: text('status').notNull().default('pending'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertUploadSchema = createInsertSchema(uploads, {
@@ -84,15 +93,15 @@ export type InsertUpload = typeof uploads.$inferInsert;
 // ============================================
 // Conversations Table
 // ============================================
-export const conversations = pgTable('Conversations', {
+export const conversations = sqliteTable('Conversations', {
   id: text('id')
     .primaryKey()
-    .default(sql`gen_random_uuid()`)
+    .$defaultFn(() => generateId())
     .notNull(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull(),
   title: text('title').notNull().default('新对话'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertConversationSchema = createInsertSchema(conversations, {
@@ -100,117 +109,148 @@ export const insertConversationSchema = createInsertSchema(conversations, {
   title: z.string().min(1).optional(),
 });
 
+export const updateConversationSchema = insertConversationSchema.partial();
+
 export type Conversation = typeof conversations.$inferSelect;
 export type InsertConversation = typeof conversations.$inferInsert;
 
 // ============================================
 // Messages Table
 // ============================================
-export const messages = pgTable('Messages', {
+export const messages = sqliteTable('Messages', {
   id: text('id')
     .primaryKey()
-    .default(sql`gen_random_uuid()`)
+    .$defaultFn(() => generateId())
     .notNull(),
-  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
-  userId: text('user_id').notNull(),
-  role: text('role').notNull(), // 'user' | 'assistant'
+  conversationId: text('conversation_id').notNull(),
+  role: text('role').notNull(),
   content: text('content').notNull(),
-  emotionLabel: text('emotion_label'), // detected emotion
-  emotionScore: integer('emotion_score'), // 0-100
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertMessageSchema = createInsertSchema(messages, {
   conversationId: z.string().min(1),
-  userId: z.string().min(1),
   role: z.enum(['user', 'assistant']),
   content: z.string().min(1),
-  emotionLabel: z.string().optional(),
-  emotionScore: z.number().int().min(0).max(100).optional(),
 });
 
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = typeof messages.$inferInsert;
 
 // ============================================
-// Emotion Logs Table
-// ============================================
-export const emotionLogs = pgTable('EmotionLogs', {
-  id: text('id')
-    .primaryKey()
-    .default(sql`gen_random_uuid()`)
-    .notNull(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  emotionLabel: text('emotion_label').notNull(), // 焦虑/平静/低落/好转/愉悦
-  emotionScore: integer('emotion_score').notNull(), // 0-100
-  note: text('note'),
-  logDate: timestamp('log_date').defaultNow().notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
-
-export const insertEmotionLogSchema = createInsertSchema(emotionLogs, {
-  userId: z.string().min(1),
-  emotionLabel: z.string().min(1),
-  emotionScore: z.number().int().min(0).max(100),
-  note: z.string().optional(),
-});
-
-export type EmotionLog = typeof emotionLogs.$inferSelect;
-export type InsertEmotionLog = typeof emotionLogs.$inferInsert;
-
-// ============================================
 // Tree Hole Letters Table
 // ============================================
-export const treeHoleLetters = pgTable('TreeHoleLetters', {
+export const treeHoleLetters = sqliteTable('TreeHoleLetters', {
   id: text('id')
     .primaryKey()
-    .default(sql`gen_random_uuid()`)
+    .$defaultFn(() => generateId())
     .notNull(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull(),
   content: text('content').notNull(),
-  aiReply: text('ai_reply'),
-  emotionLabel: text('emotion_label'),
-  isRead: boolean('is_read').notNull().default(false),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  repliedAt: timestamp('replied_at'),
+  reply: text('reply'),
+  emotionTag: text('emotion_tag'),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertTreeHoleLetterSchema = createInsertSchema(treeHoleLetters, {
-  content: z.string().min(1, '请写下你想说的话'),
+  userId: z.string().min(1),
+  content: z.string().min(1),
+  reply: z.string().optional(),
+  emotionTag: z.string().optional(),
 });
 
 export type TreeHoleLetter = typeof treeHoleLetters.$inferSelect;
 export type InsertTreeHoleLetter = typeof treeHoleLetters.$inferInsert;
 
 // ============================================
-// Care Settings Table
+// Emotion Records Table
 // ============================================
-export const careSettings = pgTable('CareSettings', {
+export const emotionRecords = sqliteTable('EmotionRecords', {
   id: text('id')
     .primaryKey()
-    .default(sql`gen_random_uuid()`)
+    .$defaultFn(() => generateId())
     .notNull(),
-  userId: text('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
-  morningGreetingEnabled: boolean('morning_greeting_enabled').notNull().default(true),
-  morningGreetingTime: text('morning_greeting_time').notNull().default('08:00'),
-  eveningGreetingEnabled: boolean('evening_greeting_enabled').notNull().default(true),
-  eveningGreetingTime: text('evening_greeting_time').notNull().default('21:00'),
-  voiceStyle: text('voice_style').notNull().default('neighbor_sister'), // neighbor_sister | wise_grandpa | energetic_girl
-  medicationReminder: boolean('medication_reminder').notNull().default(false),
+  userId: text('user_id').notNull(),
+  emotion: text('emotion').notNull(),
+  intensity: integer('intensity').notNull(),
+  note: text('note'),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertEmotionRecordSchema = createInsertSchema(emotionRecords, {
+  userId: z.string().min(1),
+  emotion: z.string().min(1),
+  intensity: z.number().int().min(1).max(10),
+  note: z.string().optional(),
+});
+
+export type EmotionRecord = typeof emotionRecords.$inferSelect;
+export type InsertEmotionRecord = typeof emotionRecords.$inferInsert;
+
+// ============================================
+// Care Settings Table
+// ============================================
+export const careSettings = sqliteTable('CareSettings', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => generateId())
+    .notNull(),
+  userId: text('user_id').notNull().unique(),
+  morningGreetingTime: text('morning_greeting_time').default('08:00'),
+  eveningGreetingTime: text('evening_greeting_time').default('21:00'),
+  voiceStyle: text('voice_style').default('neighbor_sister'),
   medicationTime: text('medication_time').default('08:00'),
-  lowMoodIntervention: boolean('low_mood_intervention').notNull().default(true),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  lowMoodIntervention: integer('low_mood_intervention').notNull().default(1),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertCareSettingsSchema = createInsertSchema(careSettings, {
+  userId: z.string().min(1),
   morningGreetingTime: z.string().optional(),
   eveningGreetingTime: z.string().optional(),
   voiceStyle: z.enum(['neighbor_sister', 'wise_grandpa', 'energetic_girl']).optional(),
   medicationTime: z.string().optional(),
+  lowMoodIntervention: z.number().optional(),
 });
 
 export const updateCareSettingsSchema = insertCareSettingsSchema.partial();
 
 export type CareSetting = typeof careSettings.$inferSelect;
 export type InsertCareSetting = typeof careSettings.$inferInsert;
+
+// ============================================
+// Password Reset Tokens Table
+// ============================================
+export const passwordResetTokens = sqliteTable('PasswordResetTokens', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => generateId())
+    .notNull(),
+  userId: text('user_id').notNull(),
+  token: text('token').notNull().unique(),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertPasswordResetTokenSchema = createInsertSchema(passwordResetTokens, {
+  userId: z.string().min(1),
+  token: z.string().min(1),
+  expiresAt: z.string(),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email('请输入有效的邮箱地址'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, 'Token is required'),
+  password: z.string().min(6, '密码至少6个字符'),
+  confirmPassword: z.string().min(6, '确认密码至少6个字符'),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: '两次输入的密码不一致',
+  path: ['confirmPassword'],
+});
+
+export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
+export type InsertPasswordResetToken = typeof passwordResetTokens.$inferInsert;

@@ -10,23 +10,30 @@ const userRepo = new UserRepository();
 passport.use(
   new LocalStrategy(
     {
-      usernameField: 'email',
+      usernameField: 'loginId',
       passwordField: 'password',
     },
-    async (email, password, done) => {
+    async (loginId, password, done) => {
       try {
-        // Find the user by email
-        const user = await userRepo.findByEmail(email);
+        let user;
+        // Check if loginId is email or phone
+        if (loginId.includes('@')) {
+          // It's an email
+          user = await userRepo.findByEmail(loginId);
+        } else {
+          // It's a phone number
+          user = await userRepo.findByPhone(loginId);
+        }
         
         // If user not found or password doesn't match
         if (!user) {
-          return done(null, false, { message: 'Invalid email or password' });
+          return done(null, false, { message: 'Invalid email/phone or password' });
         }
         
         // Verify password
         const isValidPassword = await userRepo.verifyPassword(password, user.password);
         if (!isValidPassword) {
-          return done(null, false, { message: 'Invalid email or password' });
+          return done(null, false, { message: 'Invalid email/phone or password' });
         }
         
         // Return the user without the password

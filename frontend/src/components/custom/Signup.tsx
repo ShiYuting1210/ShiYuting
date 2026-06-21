@@ -9,6 +9,7 @@ const Signup = () => {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,7 @@ const Signup = () => {
       const response = await fetch(`${API_BASE_URL}/api/auth/signup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, confirmPassword }),
+        body: JSON.stringify({ name, email, phone, password, confirmPassword }),
       });
       const data = await response.json();
       if (data.success && data.data?.token) {
@@ -110,6 +111,20 @@ const Signup = () => {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="请输入邮筱"
+                className="w-full px-4 py-3 rounded-xl text-sm text-[#EDE9F6] placeholder-[#9B93C4] outline-none transition-all"
+                style={{ background: 'rgba(15,13,26,0.6)', border: '1px solid rgba(46,40,80,0.8)' }}
+                onFocus={e => e.target.style.borderColor = '#7C6FCD'}
+                onBlur={e => e.target.style.borderColor = 'rgba(46,40,80,0.8)'}
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#9B93C4] mb-2">手机号码（选填）</label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="请输入手机号"
+                maxLength={11}
                 className="w-full px-4 py-3 rounded-xl text-sm text-[#EDE9F6] placeholder-[#9B93C4] outline-none transition-all"
                 style={{ background: 'rgba(15,13,26,0.6)', border: '1px solid rgba(46,40,80,0.8)' }}
                 onFocus={e => e.target.style.borderColor = '#7C6FCD'}

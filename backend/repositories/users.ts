@@ -31,12 +31,27 @@ export class UserRepository {
     return user;
   }
 
+  async findByPhone(phone: string) {
+    const [user] = await db.select().from(users).where(eq(users.phone, phone));
+
+    return user;
+  }
+
   async findAll() {
     return await db.select().from(users);
   }
 
   async verifyPassword(plainPassword: string, hashedPassword: string) {
     return bcrypt.compare(plainPassword, hashedPassword);
+  }
+
+  async updatePassword(userId: string, hashedPassword: string) {
+    const [user] = await db
+      .update(users)
+      .set({ password: hashedPassword, updatedAt: new Date().toISOString() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
   }
 }
 export const userRepository = new UserRepository();

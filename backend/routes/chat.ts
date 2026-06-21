@@ -1,12 +1,12 @@
 import { Router, Response, NextFunction } from 'express';
 import { authenticateJWT, AuthRequest } from '../middleware/auth';
-import { ConversationRepository, MessageRepository, EmotionLogRepository } from '../repositories/conversations';
+import { ConversationRepository, MessageRepository, EmotionRecordRepository } from '../repositories/conversations';
 import { createAIService } from '../services/aiService';
 
 const router = Router();
 const convRepo = new ConversationRepository();
 const msgRepo = new MessageRepository();
-const emotionRepo = new EmotionLogRepository();
+const emotionRepo = new EmotionRecordRepository();
 
 const XINYU_SYSTEM_PROMPT = `你是心屿，一个有温度、有记忆、会主动关心用户的智能精神陊伴伙伴。
 
@@ -79,7 +79,6 @@ router.post('/conversations/:id/messages', authenticateJWT, async (req: AuthRequ
     // Save user message
     const userMsg = await msgRepo.create({
       conversationId,
-      userId,
       role: 'user',
       content: content.trim(),
     });
@@ -131,18 +130,15 @@ router.post('/conversations/:id/messages', authenticateJWT, async (req: AuthRequ
     // Save AI message
     await msgRepo.create({
       conversationId,
-      userId,
       role: 'assistant',
       content: fullResponse,
-      emotionLabel,
-      emotionScore,
     });
 
     // Log emotion
     await emotionRepo.create({
       userId,
-      emotionLabel,
-      emotionScore,
+      emotion: emotionLabel,
+      intensity: Math.round(emotionScore / 10),
     });
 
     // Update conversation title if first message

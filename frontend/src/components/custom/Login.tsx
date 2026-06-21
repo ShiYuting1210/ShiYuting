@@ -7,7 +7,7 @@ import { API_BASE_URL } from '@/config/constants';
 const Login = () => {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -21,8 +21,8 @@ const Login = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!email || !password) {
-      setError('请填写邮筱和密码');
+    if (!loginId || !password) {
+      setError('请填写邮箱/手机号和密码');
       return;
     }
     setLoading(true);
@@ -30,7 +30,7 @@ const Login = () => {
       const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ loginId, password }),
       });
       const data = await response.json();
       if (data.success && data.data?.token) {
@@ -81,12 +81,12 @@ const Login = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm text-[#9B93C4] mb-2">邮筱地址</label>
+              <label className="block text-sm text-[#9B93C4] mb-2">邮箱或手机号</label>
               <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="请输入邮筱"
+                type="text"
+                value={loginId}
+                onChange={e => setLoginId(e.target.value)}
+                placeholder="请输入邮箱或手机号"
                 className="w-full px-4 py-3 rounded-xl text-sm text-[#EDE9F6] placeholder-[#9B93C4] outline-none transition-all"
                 style={{ background: 'rgba(15,13,26,0.6)', border: '1px solid rgba(46,40,80,0.8)' }}
                 onFocus={e => e.target.style.borderColor = '#7C6FCD'}
@@ -116,6 +116,12 @@ const Login = () => {
               {loading ? '登录中...' : '登录'}
             </button>
           </form>
+
+          <p className="text-center text-sm text-[#9B93C4] mt-4">
+            <Link to="/forgot-password" className="text-[#7C6FCD] hover:text-[#C084A8] transition-colors">
+              忘记密码？
+            </Link>
+          </p>
 
           <p className="text-center text-sm text-[#9B93C4] mt-6">
             还没有账号？{' '}

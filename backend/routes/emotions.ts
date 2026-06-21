@@ -1,10 +1,10 @@
 import { Router, Response, NextFunction } from 'express';
 import { authenticateJWT, AuthRequest } from '../middleware/auth';
-import { EmotionLogRepository } from '../repositories/conversations';
-import { insertEmotionLogSchema } from '../db/schema';
+import { EmotionRecordRepository } from '../repositories/conversations';
+import { insertEmotionRecordSchema } from '../db/schema';
 
 const router = Router();
-const emotionRepo = new EmotionLogRepository();
+const emotionRepo = new EmotionRecordRepository();
 
 // Get emotion logs for user
 router.get('/', authenticateJWT, async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -33,7 +33,7 @@ router.get('/weekly', authenticateJWT, async (req: AuthRequest, res: Response, n
 router.post('/', authenticateJWT, async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user!.id;
-    const validated = insertEmotionLogSchema.parse({ ...req.body, userId });
+    const validated = insertEmotionRecordSchema.parse({ ...req.body, userId });
     const log = await emotionRepo.create(validated);
     res.status(201).json({ success: true, data: log });
   } catch (error) {

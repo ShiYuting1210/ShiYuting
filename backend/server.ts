@@ -53,6 +53,20 @@ app.use(
 );
 
 /**
+ * Health Check
+ */
+app.get('/api/health', (_req, res) => {
+  res.json({
+    success: true,
+    data: {
+      status: 'ok',
+      message: '心屿后端服务运行正常',
+      timestamp: new Date().toISOString()
+    }
+  });
+});
+
+/**
  * API Routes
  */
 app.use('/api/auth', authRoutes);

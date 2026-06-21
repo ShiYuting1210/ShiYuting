@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Index from './pages/Index';
 import Login from './components/custom/Login';
 import Signup from './components/custom/Signup';
+import ForgotPassword from './components/custom/ForgotPassword';
+import ResetPassword from './components/custom/ResetPassword';
 import { Toaster } from '@/components/ui/sonner';
 
 const AppRoutes = () => {
@@ -32,6 +34,14 @@ const AppRoutes = () => {
       <Route
         path="/signup"
         element={isAuthenticated ? <Navigate to="/" replace /> : <Signup />}
+      />
+      <Route
+        path="/forgot-password"
+        element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPassword />}
+      />
+      <Route
+        path="/reset-password"
+        element={isAuthenticated ? <Navigate to="/" replace /> : <ResetPassword />}
       />
       <Route
         path="/"
